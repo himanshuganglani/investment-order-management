@@ -1,5 +1,5 @@
-export type OrderType = 'BUY' | 'SELL';
-export type PriceSource = 'PARTNER' | 'DEFAULT';
+export type OrderType = "BUY" | "SELL";
+export type PriceSource = "PARTNER" | "DEFAULT";
 
 export interface Holding {
   symbol: string;
@@ -40,9 +40,9 @@ export interface ExecutionWindow {
 export interface OrderRecord {
   id: string;
   createdAt: string;
-  status: 'SCHEDULED';
+  status: "SCHEDULED";
   orderType: OrderType;
-  currency: 'USD';
+  currency: "USD";
   requestedAmount: number;
   quantityDecimalPlaces: number;
   execution: ExecutionWindow;

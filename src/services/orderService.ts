@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
-import { AppConfig } from '../config';
-import { getExecutionWindow } from '../domain/marketCalendar';
-import { splitOrder } from '../domain/orderSplitter';
-import { IdempotencyKeyReuseError, NotFoundError } from '../errors';
-import { OrderPage, OrderRepository } from '../repository/orderRepository';
-import { CreateOrderInput, ListOrdersQuery } from '../schemas';
-import { OrderRecord } from '../types';
+import { randomUUID } from "node:crypto";
+import { AppConfig } from "../config";
+import { getExecutionWindow } from "../domain/marketCalendar";
+import { splitOrder } from "../domain/orderSplitter";
+import { IdempotencyKeyReuseError, NotFoundError } from "../errors";
+import { OrderPage, OrderRepository } from "../repository/orderRepository";
+import { CreateOrderInput, ListOrdersQuery } from "../schemas";
+import { OrderRecord } from "../types";
 
 export type Clock = () => Date;
 
@@ -13,10 +13,13 @@ const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 const IDEMPOTENCY_MAX_ENTRIES = 10_000;
 
 function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    return `{${Object.keys(obj).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(obj[key])}`).join(',')}}`;
+    return `{${Object.keys(obj)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(obj[key])}`)
+      .join(",")}}`;
   }
   return JSON.stringify(value);
 }
@@ -42,7 +45,10 @@ export class OrderService {
    * Creates an order at most once per Idempotency-Key. Same key + same body returns the original
    * order; same key + different body is rejected. Concurrent duplicates share one in-flight creation.
    */
-  async createOrderIdempotent(input: CreateOrderInput, key?: string): Promise<CreateResult> {
+  async createOrderIdempotent(
+    input: CreateOrderInput,
+    key?: string,
+  ): Promise<CreateResult> {
     if (!key) return { order: await this.createOrder(input), replayed: false };
 
     const fingerprint = stableStringify(input);
@@ -52,21 +58,27 @@ export class OrderService {
     }
     const existing = this.idempotency.get(key);
     if (existing) {
-      if (existing.fingerprint !== fingerprint) throw new IdempotencyKeyReuseError();
+      if (existing.fingerprint !== fingerprint)
+        throw new IdempotencyKeyReuseError();
       return { order: await existing.result, replayed: true };
     }
 
     if (this.idempotency.size >= IDEMPOTENCY_MAX_ENTRIES) {
-      const oldestKey = this.idempotency.keys().next().value as string | undefined;
+      const oldestKey = this.idempotency.keys().next().value as
+        string | undefined;
       if (oldestKey) this.idempotency.delete(oldestKey);
     }
 
     const result = this.createOrder(input);
-    this.idempotency.set(key, { fingerprint, expiresAt: nowMs + IDEMPOTENCY_TTL_MS, result });
+    this.idempotency.set(key, {
+      fingerprint,
+      expiresAt: nowMs + IDEMPOTENCY_TTL_MS,
+      result,
+    });
     try {
       return { order: await result, replayed: false };
     } catch (err) {
-      this.idempotency.delete(key); // a failed attempt must not block a retry
+      this.idempotency.delete(key); // do not cache a failed creation
       throw err;
     }
   }
@@ -88,9 +100,9 @@ export class OrderService {
     const record: OrderRecord = {
       id: randomUUID(),
       createdAt: now.toISOString(),
-      status: 'SCHEDULED',
+      status: "SCHEDULED",
       orderType: input.orderType,
-      currency: 'USD',
+      currency: "USD",
       requestedAmount: input.amount,
       quantityDecimalPlaces: this.config.quantityDecimalPlaces,
       execution,

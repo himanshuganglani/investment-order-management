@@ -17,8 +17,8 @@ paths:
           in: header
           required: false
           description: >
-            1-255 printable ASCII characters. A retry with the same key and body returns the original
-            order (200, Idempotent-Replayed header). Same key with a different body returns 422.
+            1-255 printable ASCII characters. A duplicate key and body returns the original
+            order (200, Idempotent-Replayed header). The same key with a different body returns 422.
             Keys expire after 24 hours.
           schema: { type: string, minLength: 1, maxLength: 255 }
       requestBody:
@@ -91,20 +91,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '404': { $ref: '#/components/responses/Error' }
-  /orders/{id}/cancel:
-    post:
-      summary: Cancel a SCHEDULED order
-      operationId: cancelOrder
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        '200':
-          description: The cancelled order
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Order' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
 components:
   responses:
     Error:
@@ -114,7 +100,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
     OrderType: { type: string, enum: [BUY, SELL] }
-    OrderStatus: { type: string, enum: [SCHEDULED, EXECUTING, EXECUTED, CANCELLED, FAILED] }
+    OrderStatus: { type: string, enum: [SCHEDULED] }
     Error:
       type: object
       properties:
@@ -157,7 +143,6 @@ components:
         id: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/OrderStatus' }
-        attempts: { type: integer }
         orderType: { $ref: '#/components/schemas/OrderType' }
         currency: { type: string, enum: [USD] }
         requestedAmount: { type: number }
@@ -187,16 +172,3 @@ components:
             totalAllocated: { type: number }
             totalEstimated: { type: number }
             unallocated: { type: number }
-        nextAttemptAt: { type: string, format: date-time }
-        executedAt: { type: string, format: date-time }
-        cancelledAt: { type: string, format: date-time }
-        failureReason: { type: string }
-        fills:
-          type: array
-          items:
-            type: object
-            properties:
-              symbol: { type: string }
-              quantity: { type: number }
-              price: { type: number }
-              amount: { type: number }

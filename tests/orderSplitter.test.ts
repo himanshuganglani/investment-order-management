@@ -1,51 +1,71 @@
-import { describe, expect, it } from 'vitest';
-import { splitOrder } from '../src/domain/orderSplitter';
-import { ValidationError } from '../src/errors';
+import { describe, expect, it } from "vitest";
+import { splitOrder } from "../src/domain/orderSplitter";
+import { ValidationError } from "../src/errors";
 
 const opts = { quantityDecimalPlaces: 3, defaultPrice: 100 };
 
-describe('splitOrder', () => {
-  it('splits the example from the brief (60/40 of $100 at $100)', () => {
+describe("splitOrder", () => {
+  it("splits the example from the brief (60/40 of $100 at $100)", () => {
     const r = splitOrder(
       {
-        orderType: 'BUY',
+        orderType: "BUY",
         amount: 100,
         holdings: [
-          { symbol: 'AAPL', weight: 60 },
-          { symbol: 'TSLA', weight: 40 },
+          { symbol: "AAPL", weight: 60 },
+          { symbol: "TSLA", weight: 40 },
         ],
       },
       opts,
     );
-    expect(r.lines.map((l) => [l.symbol, l.allocatedAmount, l.quantity, l.priceSource])).toEqual([
-      ['AAPL', 60, 0.6, 'DEFAULT'],
-      ['TSLA', 40, 0.4, 'DEFAULT'],
+    expect(
+      r.lines.map((l) => [
+        l.symbol,
+        l.allocatedAmount,
+        l.quantity,
+        l.priceSource,
+      ]),
+    ).toEqual([
+      ["AAPL", 60, 0.6, "DEFAULT"],
+      ["TSLA", 40, 0.4, "DEFAULT"],
     ]);
     expect(r.totalAllocated).toBe(100);
     expect(r.totalEstimated).toBe(100);
     expect(r.unallocated).toBe(0);
   });
 
-  it('prefers partner-supplied prices over the default, per symbol', () => {
+  it("prefers partner-supplied prices over the default, per symbol", () => {
     const r = splitOrder(
       {
-        orderType: 'BUY',
+        orderType: "BUY",
         amount: 100,
         holdings: [
-          { symbol: 'AAPL', weight: 50 },
-          { symbol: 'TSLA', weight: 50 },
+          { symbol: "AAPL", weight: 50 },
+          { symbol: "TSLA", weight: 50 },
         ],
         prices: { AAPL: 200 },
       },
       opts,
     );
-    expect(r.lines[0]).toMatchObject({ price: 200, priceSource: 'PARTNER', quantity: 0.25 });
-    expect(r.lines[1]).toMatchObject({ price: 100, priceSource: 'DEFAULT', quantity: 0.5 });
+    expect(r.lines[0]).toMatchObject({
+      price: 200,
+      priceSource: "PARTNER",
+      quantity: 0.25,
+    });
+    expect(r.lines[1]).toMatchObject({
+      price: 100,
+      priceSource: "DEFAULT",
+      quantity: 0.5,
+    });
   });
 
-  it('truncates quantity to the configured decimal places (never rounds up)', () => {
+  it("truncates quantity to the configured decimal places (never rounds up)", () => {
     const r = splitOrder(
-      { orderType: 'BUY', amount: 100, holdings: [{ symbol: 'AAPL', weight: 100 }], prices: { AAPL: 30 } },
+      {
+        orderType: "BUY",
+        amount: 100,
+        holdings: [{ symbol: "AAPL", weight: 100 }],
+        prices: { AAPL: 30 },
+      },
       opts,
     );
     expect(r.lines[0].quantity).toBe(3.333);
@@ -53,50 +73,62 @@ describe('splitOrder', () => {
     expect(r.unallocated).toBe(0.01);
   });
 
-  it('honours a larger configured precision', () => {
+  it("honours a larger configured precision", () => {
     const r = splitOrder(
-      { orderType: 'BUY', amount: 100, holdings: [{ symbol: 'AAPL', weight: 100 }], prices: { AAPL: 30 } },
+      {
+        orderType: "BUY",
+        amount: 100,
+        holdings: [{ symbol: "AAPL", weight: 100 }],
+        prices: { AAPL: 30 },
+      },
       { ...opts, quantityDecimalPlaces: 7 },
     );
     expect(r.lines[0].quantity).toBe(3.3333333);
   });
 
-  it('supports zero decimal places (whole shares only)', () => {
+  it("supports zero decimal places (whole shares only)", () => {
     const r = splitOrder(
-      { orderType: 'SELL', amount: 250, holdings: [{ symbol: 'AAPL', weight: 100 }] },
+      {
+        orderType: "SELL",
+        amount: 250,
+        holdings: [{ symbol: "AAPL", weight: 100 }],
+      },
       { ...opts, quantityDecimalPlaces: 0 },
     );
     expect(r.lines[0].quantity).toBe(2);
     expect(r.unallocated).toBe(50);
   });
 
-  it('allocates cents with largest-remainder so the parts sum exactly to the total', () => {
+  it("allocates cents with largest-remainder so the parts sum exactly to the total", () => {
     const r = splitOrder(
       {
-        orderType: 'BUY',
+        orderType: "BUY",
         amount: 100,
         holdings: [
-          { symbol: 'A', weight: 33.33 },
-          { symbol: 'B', weight: 33.33 },
-          { symbol: 'C', weight: 33.34 },
+          { symbol: "A", weight: 33.33 },
+          { symbol: "B", weight: 33.33 },
+          { symbol: "C", weight: 33.34 },
         ],
       },
       opts,
     );
-    const sum = r.lines.reduce((acc, l) => acc + Math.round(l.allocatedAmount * 100), 0);
+    const sum = r.lines.reduce(
+      (acc, l) => acc + Math.round(l.allocatedAmount * 100),
+      0,
+    );
     expect(sum).toBe(10000);
     expect(r.totalAllocated).toBe(100);
   });
 
-  it('handles thirds without losing or inventing a cent', () => {
+  it("handles thirds without losing or inventing a cent", () => {
     const r = splitOrder(
       {
-        orderType: 'BUY',
+        orderType: "BUY",
         amount: 100,
         holdings: [
-          { symbol: 'A', weight: 33.3333 },
-          { symbol: 'B', weight: 33.3333 },
-          { symbol: 'C', weight: 33.3334 },
+          { symbol: "A", weight: 33.3333 },
+          { symbol: "B", weight: 33.3333 },
+          { symbol: "C", weight: 33.3334 },
         ],
       },
       opts,
@@ -104,14 +136,14 @@ describe('splitOrder', () => {
     expect(r.totalAllocated).toBe(100);
   });
 
-  it('does not suffer floating point drift (0.1 + 0.2 style)', () => {
+  it("does not suffer floating point drift (0.1 + 0.2 style)", () => {
     const r = splitOrder(
       {
-        orderType: 'BUY',
+        orderType: "BUY",
         amount: 0.3,
         holdings: [
-          { symbol: 'A', weight: 10 },
-          { symbol: 'B', weight: 90 },
+          { symbol: "A", weight: 10 },
+          { symbol: "B", weight: 90 },
         ],
       },
       opts,
@@ -119,9 +151,13 @@ describe('splitOrder', () => {
     expect(r.lines.map((l) => l.allocatedAmount)).toEqual([0.03, 0.27]);
   });
 
-  it('handles tiny amounts that buy zero shares', () => {
+  it("handles tiny amounts that buy zero shares", () => {
     const r = splitOrder(
-      { orderType: 'BUY', amount: 0.01, holdings: [{ symbol: 'A', weight: 100 }] },
+      {
+        orderType: "BUY",
+        amount: 0.01,
+        holdings: [{ symbol: "A", weight: 100 }],
+      },
       {
         ...opts,
         quantityDecimalPlaces: 3,
@@ -131,36 +167,43 @@ describe('splitOrder', () => {
     expect(r.unallocated).toBe(0.01);
   });
 
-  it('handles a single-stock portfolio', () => {
+  it("handles a single-stock portfolio", () => {
     const r = splitOrder(
-      { orderType: 'BUY', amount: 1234.56, holdings: [{ symbol: 'A', weight: 100 }] },
+      {
+        orderType: "BUY",
+        amount: 1234.56,
+        holdings: [{ symbol: "A", weight: 100 }],
+      },
       opts,
     );
-    expect(r.lines[0]).toMatchObject({ allocatedAmount: 1234.56, quantity: 12.345 });
+    expect(r.lines[0]).toMatchObject({
+      allocatedAmount: 1234.56,
+      quantity: 12.345,
+    });
   });
 
-  it('treats BUY and SELL identically for sizing', () => {
+  it("treats BUY and SELL identically for sizing", () => {
     const base = {
       amount: 500,
       holdings: [
-        { symbol: 'A', weight: 70 },
-        { symbol: 'B', weight: 30 },
+        { symbol: "A", weight: 70 },
+        { symbol: "B", weight: 30 },
       ],
     };
-    expect(splitOrder({ ...base, orderType: 'BUY' }, opts)).toEqual(
-      splitOrder({ ...base, orderType: 'SELL' }, opts),
+    expect(splitOrder({ ...base, orderType: "BUY" }, opts)).toEqual(
+      splitOrder({ ...base, orderType: "SELL" }, opts),
     );
   });
 
-  it('rejects weights that do not sum to 100', () => {
+  it("rejects weights that do not sum to 100", () => {
     expect(() =>
       splitOrder(
         {
-          orderType: 'BUY',
+          orderType: "BUY",
           amount: 100,
           holdings: [
-            { symbol: 'A', weight: 60 },
-            { symbol: 'B', weight: 30 },
+            { symbol: "A", weight: 60 },
+            { symbol: "B", weight: 30 },
           ],
         },
         opts,

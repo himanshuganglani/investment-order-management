@@ -6,30 +6,34 @@ export class AppError extends Error {
     public readonly details?: unknown,
   ) {
     super(message);
-    this.name = 'AppError';
+    this.name = "AppError";
   }
 }
 
 export class NotFoundError extends AppError {
   constructor(message: string) {
-    super(404, 'NOT_FOUND', message);
+    super(404, "NOT_FOUND", message);
   }
 }
 
 export class ValidationError extends AppError {
   constructor(message: string, details?: unknown) {
-    super(400, 'VALIDATION_ERROR', message, details);
+    super(400, "VALIDATION_ERROR", message, details);
   }
 }
 
 export class ConflictError extends AppError {
   constructor(message: string) {
-    super(409, 'CONFLICT', message);
+    super(409, "CONFLICT", message);
   }
 }
 
 export class IdempotencyKeyReuseError extends AppError {
   constructor() {
-    super(422, 'IDEMPOTENCY_KEY_REUSED', 'Idempotency-Key was already used with a different request body');
+    super(
+      422,
+      "IDEMPOTENCY_KEY_REUSED",
+      "Idempotency-Key was already used with a different request body",
+    );
   }
 }
