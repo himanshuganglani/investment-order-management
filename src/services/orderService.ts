@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
+import Decimal from "decimal.js";
 import { AppConfig } from "../config";
 import { getExecutionWindow } from "../domain/marketCalendar";
 import { splitOrder } from "../domain/orderSplitter";
-import { IdempotencyKeyReuseError, NotFoundError } from "../errors";
+import {
+  IdempotencyKeyReuseError,
+  IdempotencyStoreCapacityError,
+  NotFoundError,
+} from "../errors";
 import { OrderPage, OrderRepository } from "../repository/orderRepository";
 import { CreateOrderInput, ListOrdersQuery } from "../schemas";
 import { OrderRecord } from "../types";
@@ -64,9 +69,7 @@ export class OrderService {
     }
 
     if (this.idempotency.size >= IDEMPOTENCY_MAX_ENTRIES) {
-      const oldestKey = this.idempotency.keys().next().value as
-        string | undefined;
-      if (oldestKey) this.idempotency.delete(oldestKey);
+      throw new IdempotencyStoreCapacityError();
     }
 
     const result = this.createOrder(input);
@@ -103,7 +106,7 @@ export class OrderService {
       status: "SCHEDULED",
       orderType: input.orderType,
       currency: "USD",
-      requestedAmount: input.amount,
+      requestedAmount: new Decimal(input.amount).toFixed(2),
       quantityDecimalPlaces: this.config.quantityDecimalPlaces,
       execution,
       orders: split.lines,

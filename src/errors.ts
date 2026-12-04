@@ -28,6 +28,16 @@ export class ConflictError extends AppError {
   }
 }
 
+export class IdempotencyStoreCapacityError extends AppError {
+  constructor() {
+    super(
+      503,
+      "IDEMPOTENCY_STORE_FULL",
+      "The process-local Idempotency-Key store is full; retry after expired keys are removed",
+    );
+  }
+}
+
 export class IdempotencyKeyReuseError extends AppError {
   constructor() {
     super(

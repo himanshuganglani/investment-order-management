@@ -2,6 +2,9 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { AppConfig } from "../src/config";
+import { InMemoryOrderRepository } from "../src/repository/orderRepository";
+import { OrderService } from "../src/services/orderService";
+import { CreateOrderInput } from "../src/schemas";
 
 const config: AppConfig = {
   port: 0,
@@ -161,6 +164,32 @@ describe("Idempotency-Key", () => {
           .send(body)
       ).status,
     ).toBe(201);
+  });
+
+  it("never silently evicts an unexpired key and reports store capacity", async () => {
+    let now = new Date(SAT);
+    const repository = new InMemoryOrderRepository();
+    const service = new OrderService(repository, config, () => now);
+    const input = body as CreateOrderInput;
+
+    for (let i = 0; i < 10_000; i++) {
+      await service.createOrderIdempotent(input, `capacity-${i}`);
+    }
+
+    await expect(
+      service.createOrderIdempotent(input, "capacity-0"),
+    ).resolves.toMatchObject({ replayed: true });
+    await expect(
+      service.createOrderIdempotent(input, "capacity-new"),
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      code: "IDEMPOTENCY_STORE_FULL",
+    });
+
+    now = new Date(now.getTime() + 25 * 3600 * 1000);
+    await expect(
+      service.createOrderIdempotent(input, "after-expiry"),
+    ).resolves.toMatchObject({ replayed: false });
   });
 
   it("expires keys after 24 hours", async () => {

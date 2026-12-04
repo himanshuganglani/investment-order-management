@@ -43,17 +43,27 @@ describe("POST /api/v1/orders", () => {
     expect(res.status).toBe(201);
     expect(res.headers.location).toBe(`/api/v1/orders/${res.body.id}`);
     expect(res.body.orders).toMatchObject([
-      { symbol: "AAPL", allocatedAmount: 60, quantity: 0.6, price: 100 },
-      { symbol: "TSLA", allocatedAmount: 40, quantity: 0.4, price: 100 },
+      {
+        symbol: "AAPL",
+        allocatedAmount: "60.00",
+        quantity: "0.600",
+        price: "100",
+      },
+      {
+        symbol: "TSLA",
+        allocatedAmount: "40.00",
+        quantity: "0.400",
+        price: "100",
+      },
     ]);
     expect(res.body.status).toBe("SCHEDULED");
     expect(res.body.execution).toMatchObject({ marketOpenNow: true });
     expect(res.body).not.toHaveProperty("fills");
     expect(res.body).not.toHaveProperty("attempts");
     expect(res.body.summary).toEqual({
-      totalAllocated: 100,
-      totalEstimated: 100,
-      unallocated: 0,
+      totalAllocated: "100.00",
+      totalEstimated: "100.00",
+      unallocated: "0.00",
     });
   });
 
@@ -70,9 +80,9 @@ describe("POST /api/v1/orders", () => {
     expect(res.status).toBe(201);
     expect(res.body.orders[0]).toMatchObject({
       symbol: "AAPL",
-      price: 250,
+      price: "250",
       priceSource: "PARTNER",
-      quantity: 0.4,
+      quantity: "0.400",
     });
   });
 
@@ -85,7 +95,7 @@ describe("POST /api/v1/orders", () => {
         holdings: [{ symbol: "AAPL", weight: 100 }],
         prices: { AAPL: 30 },
       });
-    expect(res.body.orders[0].quantity).toBe(3.3333333);
+    expect(res.body.orders[0].quantity).toBe("3.3333333");
   });
 
   it("schedules for the next trading day when the market is closed", async () => {
@@ -184,8 +194,8 @@ describe("GET /api/v1/orders", () => {
     const all = await request(app).get("/api/v1/orders");
     expect(all.body.pagination).toEqual({ total: 3, limit: 20, offset: 0 });
     expect(
-      all.body.data.map((o: { requestedAmount: number }) => o.requestedAmount),
-    ).toEqual([200, 100, 100]);
+      all.body.data.map((o: { requestedAmount: string }) => o.requestedAmount),
+    ).toEqual(["200.00", "100.00", "100.00"]);
 
     const sells = await request(app).get("/api/v1/orders?orderType=SELL");
     expect(sells.body.pagination.total).toBe(1);

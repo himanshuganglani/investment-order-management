@@ -67,7 +67,7 @@ curl -s -X POST localhost:3000/api/v1/orders \
   }'
 ```
 
-**Idempotency.** Send an `Idempotency-Key` header (1–255 printable ASCII characters) to make retries safe. The same key with the same body returns the original order (`200`, `Idempotent-Replayed: true`) instead of creating a second one; the same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`. Keys expire after 24 hours.
+**Idempotency.** Optionally send an `Idempotency-Key` header (1–255 printable ASCII characters) for duplicate POST protection within the running process. The same key with the same body returns the original order (`200`, `Idempotent-Replayed: true`); the same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`. Entries expire after 24 hours and expired entries are removed first. The in-memory store is bounded; a new unique key receives `503 IDEMPOTENCY_STORE_FULL` when it is full. Idempotency is process-local and is not shared across instances or restarts.
 
 ```bash
 curl -s -X POST localhost:3000/api/v1/orders -H 'Idempotency-Key: 7f3c-req-001' -H 'Content-Type: application/json' -d '{...}'
@@ -81,7 +81,7 @@ Response `201 Created` (+ `Location` header):
   "createdAt": "2026-12-03T14:59:21.110Z",
   "orderType": "BUY",
   "currency": "USD",
-  "requestedAmount": 100,
+  "requestedAmount": "100.00",
   "quantityDecimalPlaces": 3,
   "execution": {
     "executeAt": "2026-12-03T14:59:21.110Z",
@@ -92,11 +92,11 @@ Response `201 Created` (+ `Location` header):
   "status": "SCHEDULED",
   "orders": [
     { "symbol": "AAPL", "weight": 60, "price": 100, "priceSource": "DEFAULT",
-      "allocatedAmount": 60, "quantity": 0.6, "estimatedAmount": 60 },
+      "allocatedAmount": "60.00", "quantity": "0.600", "estimatedAmount": "60.00" },
     { "symbol": "TSLA", "weight": 40, "price": 100, "priceSource": "DEFAULT",
-      "allocatedAmount": 40, "quantity": 0.4, "estimatedAmount": 40 }
+      "allocatedAmount": "40.00", "quantity": "0.400", "estimatedAmount": "40.00" }
   ],
-  "summary": { "totalAllocated": 100, "totalEstimated": 100, "unallocated": 0 }
+  "summary": { "totalAllocated": "100.00", "totalEstimated": "100.00", "unallocated": "0.00" }
 }
 ```
 
@@ -131,7 +131,7 @@ All errors share one shape; validation errors list each problem:
 { "error": { "code": "VALIDATION_ERROR", "message": "Request validation failed",
              "details": [ { "path": "holdings", "message": "Weights must sum to 100, got 90" } ] } }
 ```
-Codes: `VALIDATION_ERROR` / `INVALID_JSON` (400), `NOT_FOUND` (404), `CONFLICT` (409), `IDEMPOTENCY_KEY_REUSED` (422), `RATE_LIMITED` (429), `PAYLOAD_TOO_LARGE` (413), `INTERNAL_ERROR` (500, no internals leaked).
+Codes: `VALIDATION_ERROR` / `INVALID_JSON` (400), `NOT_FOUND` (404), `IDEMPOTENCY_KEY_REUSED` (422), `RATE_LIMITED` (429), `PAYLOAD_TOO_LARGE` (413), `INTERNAL_ERROR` (500, no internals leaked), `IDEMPOTENCY_STORE_FULL` (503).
 
 ### Performance instrumentation
 Every request logs to the console and returns an `X-Response-Time` header:

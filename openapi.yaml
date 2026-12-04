@@ -3,14 +3,14 @@ info:
   title: Order Splitter API
   version: 1.0.0
   description: >
-    Splits a BUY/SELL amount across a model portfolio, executes immediately when the market is
-    open, otherwise schedules the order for the next market open.
+    Splits a BUY/SELL amount across a model portfolio and calculates the eligible execution
+    timestamp. The API does not execute trades or create broker fills.
 servers:
   - url: http://localhost:3000/api/v1
 paths:
   /orders:
     post:
-      summary: Split an order and execute or schedule it
+      summary: Split an order and calculate its execution recommendation
       operationId: createOrder
       parameters:
         - name: Idempotency-Key
@@ -19,7 +19,7 @@ paths:
           description: >
             1-255 printable ASCII characters. A duplicate key and body returns the original
             order (200, Idempotent-Replayed header). The same key with a different body returns 422.
-            Keys expire after 24 hours.
+            Keys expire after 24 hours and are stored only in the current process. Expired entries are removed, and new unique keys receive 503 when the bounded store is full.
           schema: { type: string, minLength: 1, maxLength: 255 }
       requestBody:
         required: true
@@ -51,6 +51,7 @@ paths:
         '413': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
     get:
       summary: Historic orders, newest first
       operationId: listOrders
@@ -59,7 +60,6 @@ paths:
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: orderType, in: query, schema: { $ref: '#/components/schemas/OrderType' } }
         - { name: symbol, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
       responses:
         '200':
           description: A page of orders
@@ -109,7 +109,7 @@ components:
           properties:
             code:
               type: string
-              enum: [VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, CONFLICT, PAYLOAD_TOO_LARGE, IDEMPOTENCY_KEY_REUSED, RATE_LIMITED, INTERNAL_ERROR]
+              enum: [VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, PAYLOAD_TOO_LARGE, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_STORE_FULL, RATE_LIMITED, INTERNAL_ERROR]
             message: { type: string }
             details: {}
     CreateOrderRequest:
@@ -145,7 +145,7 @@ components:
         status: { $ref: '#/components/schemas/OrderStatus' }
         orderType: { $ref: '#/components/schemas/OrderType' }
         currency: { type: string, enum: [USD] }
-        requestedAmount: { type: number }
+        requestedAmount: { type: string, example: "100.00" }
         quantityDecimalPlaces: { type: integer }
         execution:
           type: object
@@ -160,15 +160,15 @@ components:
             type: object
             properties:
               symbol: { type: string }
-              weight: { type: number }
-              price: { type: number }
+              weight: { type: string, example: "60" }
+              price: { type: string, example: "100" }
               priceSource: { type: string, enum: [PARTNER, DEFAULT] }
-              allocatedAmount: { type: number }
-              quantity: { type: number }
-              estimatedAmount: { type: number }
+              allocatedAmount: { type: string, example: "60.00" }
+              quantity: { type: string, example: "0.600" }
+              estimatedAmount: { type: string, example: "60.00" }
         summary:
           type: object
           properties:
-            totalAllocated: { type: number }
-            totalEstimated: { type: number }
-            unallocated: { type: number }
+            totalAllocated: { type: string, example: "100.00" }
+            totalEstimated: { type: string, example: "100.00" }
+            unallocated: { type: string, example: "0.00" }

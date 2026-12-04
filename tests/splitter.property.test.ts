@@ -26,7 +26,7 @@ describe("splitOrder properties", () => {
   it("always allocates exactly the requested amount, never overspends, honours precision", () => {
     fc.assert(
       fc.property(scenarioArb, ({ weights, cents, priceCents, decimals }) => {
-        const amount = cents / 100;
+        const amount = (cents / 100).toFixed(2);
         const holdings = weights.map((weight, i) => ({
           symbol: `S${i}`,
           weight,
@@ -45,7 +45,7 @@ describe("splitOrder properties", () => {
           (acc, l) => acc.plus(l.allocatedAmount),
           new Decimal(0),
         );
-        if (!allocated.equals(amount)) return false; // parts sum exactly to the total
+        if (!allocated.equals(new Decimal(amount))) return false; // parts sum exactly to the total
 
         for (const line of result.lines) {
           const qty = new Decimal(line.quantity);
@@ -53,7 +53,10 @@ describe("splitOrder properties", () => {
           if (qty.decimalPlaces() > decimals) return false; // precision respected
           if (qty.times(line.price).gt(line.allocatedAmount)) return false; // never overspend
         }
-        return result.unallocated >= 0 && result.totalEstimated <= amount;
+        return (
+          new Decimal(result.unallocated).gte(0) &&
+          new Decimal(result.totalEstimated).lte(amount)
+        );
       }),
       { numRuns: 500 },
     );

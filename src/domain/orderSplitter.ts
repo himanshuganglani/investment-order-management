@@ -49,16 +49,15 @@ export function splitOrder(
   let leftoverCents = total
     .minus(flooredSum)
     .times(100)
-    .toDecimalPlaces(0, D.ROUND_HALF_UP)
-    .toNumber();
+    .toDecimalPlaces(0, D.ROUND_HALF_UP);
   const byRemainder = [...raw].sort(
     (a, b) => b.remainder.comparedTo(a.remainder) || a.index - b.index,
   );
   const allocated: Decimal[] = raw.map((r) => r.floored);
   for (const r of byRemainder) {
-    if (leftoverCents <= 0) break;
+    if (leftoverCents.lte(0)) break;
     allocated[r.index] = allocated[r.index].plus("0.01");
-    leftoverCents -= 1;
+    leftoverCents = leftoverCents.minus(1);
   }
 
   // 3. Quantities.
@@ -74,12 +73,12 @@ export function splitOrder(
       .toDecimalPlaces(CENT, D.ROUND_HALF_UP);
     return {
       symbol: h.symbol,
-      weight: h.weight,
-      price: price.toNumber(),
+      weight: new D(h.weight).toString(),
+      price: price.toString(),
       priceSource: partnerPrice !== undefined ? "PARTNER" : "DEFAULT",
-      allocatedAmount: allocatedAmount.toNumber(),
-      quantity: quantity.toNumber(),
-      estimatedAmount: estimated.toNumber(),
+      allocatedAmount: allocatedAmount.toFixed(2),
+      quantity: quantity.toFixed(options.quantityDecimalPlaces, D.ROUND_DOWN),
+      estimatedAmount: estimated.toFixed(2),
     };
   });
 
@@ -94,8 +93,8 @@ export function splitOrder(
 
   return {
     lines,
-    totalAllocated: totalAllocated.toNumber(),
-    totalEstimated: totalEstimated.toNumber(),
-    unallocated: total.minus(totalEstimated).toDecimalPlaces(CENT).toNumber(),
+    totalAllocated: totalAllocated.toFixed(2),
+    totalEstimated: totalEstimated.toFixed(2),
+    unallocated: total.minus(totalEstimated).toDecimalPlaces(CENT).toFixed(2),
   };
 }

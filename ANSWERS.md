@@ -64,11 +64,6 @@ Design decisions driven by the brief: money uses `decimal.js`, not floats; quant
 
 ## 5. How did you use LLMs?
 
-LLM usage should be disclosed precisely. The repository does not contain enough evidence to make an exact claim about all AI-assisted activities, so the submitter should confirm:
+GitHub Copilot was used in VS Code as a programming assistant. It helped inspect the existing repository, refactor the scoped implementation, draft and update tests and documentation, and identify stale execution claims.
 
-- `[CONFIRM]` Which LLM or coding assistant was used.
-- `[CONFIRM]` Which project areas it generated or reviewed.
-- `[CONFIRM]` Which tests and documentation it drafted.
-- `[CONFIRM]` Which behaviors were independently verified with executed builds and tests.
-
-Do not describe AI usage as verified testing or manual review unless those actions are true and reproducible.
+The submitter should confirm that they reviewed the final changes and understood the implementation before submission. The AI assistance did not replace manual code review or validation: final verification should be based on locally executed build, typecheck, lint, test and coverage commands.

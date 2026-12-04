@@ -8,26 +8,26 @@ export interface Holding {
 
 export interface SplitRequest {
   orderType: OrderType;
-  amount: number;
+  amount: number | string;
   holdings: Holding[];
   prices?: Record<string, number>;
 }
 
 export interface OrderLine {
   symbol: string;
-  weight: number;
-  price: number;
+  weight: string;
+  price: string;
   priceSource: PriceSource;
-  allocatedAmount: number;
-  quantity: number;
-  estimatedAmount: number;
+  allocatedAmount: string;
+  quantity: string;
+  estimatedAmount: string;
 }
 
 export interface SplitResult {
   lines: OrderLine[];
-  totalAllocated: number;
-  totalEstimated: number;
-  unallocated: number;
+  totalAllocated: string;
+  totalEstimated: string;
+  unallocated: string;
 }
 
 export interface ExecutionWindow {
@@ -43,13 +43,13 @@ export interface OrderRecord {
   status: "SCHEDULED";
   orderType: OrderType;
   currency: "USD";
-  requestedAmount: number;
+  requestedAmount: string;
   quantityDecimalPlaces: number;
   execution: ExecutionWindow;
   orders: OrderLine[];
   summary: {
-    totalAllocated: number;
-    totalEstimated: number;
-    unallocated: number;
+    totalAllocated: string;
+    totalEstimated: string;
+    unallocated: string;
   };
 }

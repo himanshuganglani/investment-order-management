@@ -9,7 +9,7 @@ function order(id: string, amount: number, symbol = "AAPL"): OrderRecord {
     status: "SCHEDULED",
     orderType: "BUY",
     currency: "USD",
-    requestedAmount: amount,
+    requestedAmount: amount.toFixed(2),
     quantityDecimalPlaces: 3,
     execution: {
       executeAt: "2026-12-03T15:00:00.000Z",
@@ -20,15 +20,19 @@ function order(id: string, amount: number, symbol = "AAPL"): OrderRecord {
     orders: [
       {
         symbol,
-        weight: 100,
-        price: 100,
+        weight: "100",
+        price: "100",
         priceSource: "DEFAULT",
-        allocatedAmount: amount,
-        quantity: amount / 100,
-        estimatedAmount: amount,
+        allocatedAmount: amount.toFixed(2),
+        quantity: (amount / 100).toFixed(3),
+        estimatedAmount: amount.toFixed(2),
       },
     ],
-    summary: { totalAllocated: amount, totalEstimated: amount, unallocated: 0 },
+    summary: {
+      totalAllocated: amount.toFixed(2),
+      totalEstimated: amount.toFixed(2),
+      unallocated: "0.00",
+    },
   };
 }
 
@@ -38,15 +42,15 @@ describe("InMemoryOrderRepository", () => {
     const saved = order("one", 100);
     await repository.save(saved);
 
-    saved.requestedAmount = 999;
-    if (saved.orders[0]) saved.orders[0].quantity = 999;
+    saved.requestedAmount = "999.00";
+    if (saved.orders[0]) saved.orders[0].quantity = "999.000";
 
     const retrieved = await repository.findById("one");
-    expect(retrieved?.requestedAmount).toBe(100);
-    expect(retrieved?.orders[0]?.quantity).toBe(1);
-    if (retrieved) retrieved.summary.totalAllocated = 999;
+    expect(retrieved?.requestedAmount).toBe("100.00");
+    expect(retrieved?.orders[0]?.quantity).toBe("1.000");
+    if (retrieved) retrieved.summary.totalAllocated = "999.00";
     expect((await repository.findById("one"))?.summary.totalAllocated).toBe(
-      100,
+      "100.00",
     );
   });
 

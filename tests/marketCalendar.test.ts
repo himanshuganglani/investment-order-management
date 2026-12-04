@@ -53,6 +53,12 @@ describe("getExecutionWindow", () => {
     );
   });
 
+  it("is DST-aware across US fall-back", () => {
+    expect(at("2026-11-01T02:00:00.000Z").executeAt).toBe(
+      "2026-11-02T14:30:00.000Z",
+    );
+  });
+
   it("evaluates the weekday in market time, not UTC (Fri 21:00 ET is Sat in UTC)", () => {
     const w = at("2026-12-05T02:00:00.000Z"); // Fri 21:00 ET
     expect(w.executeAt).toBe("2026-12-07T14:30:00.000Z");
