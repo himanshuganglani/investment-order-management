@@ -1,0 +1,202 @@
+openapi: 3.0.3
+info:
+  title: Order Splitter API
+  version: 1.0.0
+  description: >
+    Splits a BUY/SELL amount across a model portfolio, executes immediately when the market is
+    open, otherwise schedules the order for the next market open.
+servers:
+  - url: http://localhost:3000/api/v1
+paths:
+  /orders:
+    post:
+      summary: Split an order and execute or schedule it
+      operationId: createOrder
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >
+            1-255 printable ASCII characters. A retry with the same key and body returns the original
+            order (200, Idempotent-Replayed header). Same key with a different body returns 422.
+            Keys expire after 24 hours.
+          schema: { type: string, minLength: 1, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+            example:
+              orderType: BUY
+              amount: 100
+              holdings:
+                - { symbol: AAPL, weight: 60 }
+                - { symbol: TSLA, weight: 40 }
+      responses:
+        '201':
+          description: Order created
+          headers:
+            Location: { schema: { type: string }, description: URL of the new order }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '200':
+          description: Idempotent replay of an earlier request
+          headers:
+            Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    get:
+      summary: Historic orders, newest first
+      operationId: listOrders
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: orderType, in: query, schema: { $ref: '#/components/schemas/OrderType' } }
+        - { name: symbol, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  pagination:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      limit: { type: integer }
+                      offset: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+  /orders/{id}:
+    get:
+      summary: Get one order
+      operationId: getOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+  /orders/{id}/cancel:
+    post:
+      summary: Cancel a SCHEDULED order
+      operationId: cancelOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The cancelled order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    OrderType: { type: string, enum: [BUY, SELL] }
+    OrderStatus: { type: string, enum: [SCHEDULED, EXECUTING, EXECUTED, CANCELLED, FAILED] }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, CONFLICT, PAYLOAD_TOO_LARGE, IDEMPOTENCY_KEY_REUSED, RATE_LIMITED, INTERNAL_ERROR]
+            message: { type: string }
+            details: {}
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [orderType, amount, holdings]
+      properties:
+        orderType: { $ref: '#/components/schemas/OrderType' }
+        amount:
+          description: USD, greater than 0, at most 2 decimals. For SELL, the dollar value to liquidate.
+          oneOf: [{ type: number }, { type: string, pattern: '^\d+(\.\d+)?$' }]
+        holdings:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [symbol, weight]
+            properties:
+              symbol: { type: string, pattern: '^[A-Za-z][A-Za-z0-9.-]{0,9}$' }
+              weight:
+                description: Percent (60 = 60%), max 4 decimals. Weights must sum to exactly 100.
+                oneOf: [{ type: number }, { type: string }]
+        prices:
+          type: object
+          description: Optional market prices by symbol. Override the default price.
+          additionalProperties: { type: number, exclusiveMinimum: true, minimum: 0 }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        attempts: { type: integer }
+        orderType: { $ref: '#/components/schemas/OrderType' }
+        currency: { type: string, enum: [USD] }
+        requestedAmount: { type: number }
+        quantityDecimalPlaces: { type: integer }
+        execution:
+          type: object
+          properties:
+            executeAt: { type: string, format: date-time }
+            marketOpenNow: { type: boolean }
+            timezone: { type: string }
+            reason: { type: string }
+        orders:
+          type: array
+          items:
+            type: object
+            properties:
+              symbol: { type: string }
+              weight: { type: number }
+              price: { type: number }
+              priceSource: { type: string, enum: [PARTNER, DEFAULT] }
+              allocatedAmount: { type: number }
+              quantity: { type: number }
+              estimatedAmount: { type: number }
+        summary:
+          type: object
+          properties:
+            totalAllocated: { type: number }
+            totalEstimated: { type: number }
+            unallocated: { type: number }
+        nextAttemptAt: { type: string, format: date-time }
+        executedAt: { type: string, format: date-time }
+        cancelledAt: { type: string, format: date-time }
+        failureReason: { type: string }
+        fills:
+          type: array
+          items:
+            type: object
+            properties:
+              symbol: { type: string }
+              quantity: { type: number }
+              price: { type: number }
+              amount: { type: number }
