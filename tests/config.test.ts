@@ -5,8 +5,6 @@ const keys = [
   'PORT',
   'QUANTITY_DECIMAL_PLACES',
   'DEFAULT_STOCK_PRICE',
-  'SCHEDULER_INTERVAL_MS',
-  'MAX_EXECUTION_ATTEMPTS',
 ];
 afterEach(() => keys.forEach((k) => delete process.env[k]));
 
@@ -27,8 +25,6 @@ describe('loadConfig', () => {
     ['QUANTITY_DECIMAL_PLACES', '99'],
     ['DEFAULT_STOCK_PRICE', '0'],
     ['PORT', 'abc'],
-    ['SCHEDULER_INTERVAL_MS', '1'],
-    ['MAX_EXECUTION_ATTEMPTS', '0'],
   ])('fails fast on invalid %s=%s', (k, v) => {
     process.env[k] = v;
     expect(() => loadConfig()).toThrow(/Invalid/);
@@ -37,7 +33,7 @@ describe('loadConfig', () => {
 
 describe('new settings', () => {
   afterEach(() =>
-    ['MARKET_HOLIDAYS', 'RETRY_BACKOFF_MS', 'RATE_LIMIT_PER_MINUTE'].forEach((k) => delete process.env[k]),
+    ['MARKET_HOLIDAYS', 'MARKET_TIMEZONE', 'MARKET_OPEN', 'MARKET_CLOSE', 'RATE_LIMIT_PER_MINUTE'].forEach((k) => delete process.env[k]),
   );
 
   it('parses and de-duplicates holidays', () => {
@@ -50,7 +46,16 @@ describe('new settings', () => {
     expect(() => loadConfig()).toThrow(/MARKET_HOLIDAYS/);
   });
 
-  it('has defaults for backoff and rate limit', () => {
-    expect(loadConfig()).toMatchObject({ retryBackoffMs: 1000, rateLimitPerMinute: 120, marketHolidays: [] });
+  it('has defaults for the rate limit and market settings', () => {
+    expect(loadConfig()).toMatchObject({ rateLimitPerMinute: 120, marketHolidays: [] });
+  });
+
+  it('rejects invalid timezone and market hours', () => {
+    process.env.MARKET_TIMEZONE = 'Not/AZone';
+    expect(() => loadConfig()).toThrow(/MARKET_TIMEZONE/);
+    delete process.env.MARKET_TIMEZONE;
+    process.env.MARKET_OPEN = '17:00';
+    process.env.MARKET_CLOSE = '16:00';
+    expect(() => loadConfig()).toThrow(/market hours/);
   });
 });

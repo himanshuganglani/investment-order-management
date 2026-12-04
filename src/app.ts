@@ -6,7 +6,6 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { Logger, responseTime } from './middleware/timing';
 import { InMemoryOrderRepository, OrderRepository } from './repository/orderRepository';
 import { ordersRouter } from './routes/orders';
-import { ExecutionGateway } from './services/executionGateway';
 import { Clock, OrderService } from './services/orderService';
 
 export interface AppDeps {
@@ -14,13 +13,12 @@ export interface AppDeps {
   repo?: OrderRepository;
   clock?: Clock;
   logger?: Logger;
-  gateway?: ExecutionGateway;
   service?: OrderService;
 }
 
 export function buildService(deps: AppDeps = {}): OrderService {
   const config = deps.config ?? loadConfig();
-  return new OrderService(deps.repo ?? new InMemoryOrderRepository(), config, deps.clock, deps.gateway);
+  return new OrderService(deps.repo ?? new InMemoryOrderRepository(), config, deps.clock);
 }
 
 export function createApp(deps: AppDeps = {}): Express {

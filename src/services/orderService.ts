@@ -2,32 +2,27 @@ import { randomUUID } from 'node:crypto';
 import { AppConfig } from '../config';
 import { getExecutionWindow } from '../domain/marketCalendar';
 import { splitOrder } from '../domain/orderSplitter';
-import { ConflictError, IdempotencyKeyReuseError, NotFoundError } from '../errors';
+import { IdempotencyKeyReuseError, NotFoundError } from '../errors';
 import { OrderPage, OrderRepository } from '../repository/orderRepository';
 import { CreateOrderInput, ListOrdersQuery } from '../schemas';
 import { OrderRecord } from '../types';
-import { ExecutionGateway, SimulatedBroker } from './executionGateway';
 
 export type Clock = () => Date;
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const IDEMPOTENCY_MAX_ENTRIES = 10_000;
 
-/** JSON.stringify with sorted object keys, so equal requests always produce equal fingerprints. */
 function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
-    return `{${Object.keys(obj)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
-      .join(',')}}`;
+    return `{${Object.keys(obj).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(obj[key])}`).join(',')}}`;
   }
   return JSON.stringify(value);
 }
 
 export interface CreateResult {
   order: OrderRecord;
-  /** True when an earlier response for the same Idempotency-Key was returned. */
   replayed: boolean;
 }
 
@@ -41,7 +36,6 @@ export class OrderService {
     private readonly repo: OrderRepository,
     private readonly config: AppConfig,
     private readonly clock: Clock = () => new Date(),
-    private readonly gateway: ExecutionGateway = new SimulatedBroker(),
   ) {}
 
   /**
@@ -53,10 +47,18 @@ export class OrderService {
 
     const fingerprint = stableStringify(input);
     const nowMs = this.clock().getTime();
+    for (const [entryKey, entry] of this.idempotency) {
+      if (entry.expiresAt <= nowMs) this.idempotency.delete(entryKey);
+    }
     const existing = this.idempotency.get(key);
-    if (existing && existing.expiresAt > nowMs) {
+    if (existing) {
       if (existing.fingerprint !== fingerprint) throw new IdempotencyKeyReuseError();
       return { order: await existing.result, replayed: true };
+    }
+
+    if (this.idempotency.size >= IDEMPOTENCY_MAX_ENTRIES) {
+      const oldestKey = this.idempotency.keys().next().value as string | undefined;
+      if (oldestKey) this.idempotency.delete(oldestKey);
     }
 
     const result = this.createOrder(input);
@@ -69,7 +71,7 @@ export class OrderService {
     }
   }
 
-  /** Splits, schedules and stores an order. If the market is open it is executed straight away. */
+  /** Splits and stores an order, with a timezone-aware execution recommendation. */
   async createOrder(input: CreateOrderInput): Promise<OrderRecord> {
     const now = this.clock();
     const split = splitOrder(input, {
@@ -87,7 +89,6 @@ export class OrderService {
       id: randomUUID(),
       createdAt: now.toISOString(),
       status: 'SCHEDULED',
-      attempts: 0,
       orderType: input.orderType,
       currency: 'USD',
       requestedAmount: input.amount,
@@ -101,58 +102,7 @@ export class OrderService {
       },
     };
     await this.repo.save(record);
-    return execution.marketOpenNow ? this.executeOrder(record.id) : record;
-  }
-
-  /**
-   * Executes one SCHEDULED order. The SCHEDULED -> EXECUTING transition happens synchronously
-   * before any await, so two overlapping callers can never execute the same order twice.
-   */
-  async executeOrder(id: string): Promise<OrderRecord> {
-    const order = await this.getOrder(id);
-    if (order.status !== 'SCHEDULED') return order;
-
-    const attempts = order.attempts + 1;
-    await this.repo.save({ ...order, status: 'EXECUTING', attempts });
-    const executing = { ...order, status: 'EXECUTING' as const, attempts };
-
-    try {
-      const fills = await this.gateway.execute(executing);
-      const done: OrderRecord = {
-        ...executing,
-        status: 'EXECUTED',
-        executedAt: this.clock().toISOString(),
-        fills,
-      };
-      await this.repo.save(done);
-      return done;
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : 'Unknown execution error';
-      const exhausted = attempts >= this.config.maxExecutionAttempts;
-      const retryAt = new Date(this.clock().getTime() + this.config.retryBackoffMs * 2 ** (attempts - 1));
-      const next: OrderRecord = exhausted
-        ? { ...executing, status: 'FAILED', failureReason: reason, nextAttemptAt: undefined }
-        : { ...executing, status: 'SCHEDULED', failureReason: reason, nextAttemptAt: retryAt.toISOString() };
-      await this.repo.save(next);
-      return next;
-    }
-  }
-
-  /** Called by the scheduler: executes every order that is due. Returns how many were processed. */
-  async processDueOrders(): Promise<number> {
-    const due = await this.repo.findDue(this.clock());
-    for (const order of due) await this.executeOrder(order.id);
-    return due.length;
-  }
-
-  async cancelOrder(id: string): Promise<OrderRecord> {
-    const order = await this.getOrder(id);
-    if (order.status !== 'SCHEDULED') {
-      throw new ConflictError(`Order is ${order.status} and can no longer be cancelled`);
-    }
-    const cancelled: OrderRecord = { ...order, status: 'CANCELLED', cancelledAt: this.clock().toISOString() };
-    await this.repo.save(cancelled);
-    return cancelled;
+    return record;
   }
 
   async getOrder(id: string): Promise<OrderRecord> {

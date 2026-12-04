@@ -2,7 +2,6 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { AppConfig } from '../src/config';
-import { ExecutionGateway } from '../src/services/executionGateway';
 
 const config: AppConfig = {
   port: 0,
@@ -11,9 +10,6 @@ const config: AppConfig = {
   marketTimezone: 'America/New_York',
   marketOpen: '09:30',
   marketClose: '16:00',
-  schedulerIntervalMs: 1000,
-  maxExecutionAttempts: 3,
-  retryBackoffMs: 0,
   marketHolidays: [],
   rateLimitPerMinute: 0,
 };
@@ -79,22 +75,16 @@ describe('Idempotency-Key', () => {
     expect(res.status).toBe(400);
   });
 
-  it('collapses concurrent requests with the same key into one execution', async () => {
-    const execute = vi.fn<ExecutionGateway['execute']>().mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-      return [];
-    });
+  it('collapses concurrent requests with the same key into one stored order', async () => {
     const app = createApp({
       config,
       clock: () => new Date('2026-12-03T15:00:00.000Z'),
       logger: quiet,
-      gateway: { execute },
     });
     const [a, b] = await Promise.all([
       request(app).post('/api/v1/orders').set('Idempotency-Key', 'race').send(body),
       request(app).post('/api/v1/orders').set('Idempotency-Key', 'race').send(body),
     ]);
-    expect(execute).toHaveBeenCalledTimes(1);
     expect(a.body.id).toBe(b.body.id);
     expect([a.status, b.status].sort()).toEqual([200, 201]);
   });

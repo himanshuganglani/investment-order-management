@@ -10,9 +10,6 @@ const config: AppConfig = {
   marketTimezone: 'America/New_York',
   marketOpen: '09:30',
   marketClose: '16:00',
-  schedulerIntervalMs: 1000,
-  maxExecutionAttempts: 3,
-  retryBackoffMs: 0,
   marketHolidays: [],
   rateLimitPerMinute: 0,
 };
@@ -224,7 +221,6 @@ describe('cross-cutting', () => {
       save: vi.fn().mockRejectedValue(new Error('db down')),
       findById: vi.fn(),
       list: vi.fn(),
-      findDue: vi.fn(),
     };
     const app = createApp({ config, repo, logger });
     const res = await request(app).post('/api/v1/orders').send(body);

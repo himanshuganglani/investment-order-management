@@ -44,14 +44,6 @@ export function ordersRouter(service: OrderService): Router {
     }),
   );
 
-  // Cancel a SCHEDULED order. 409 if it has already executed / failed / been cancelled.
-  router.post(
-    '/:id/cancel',
-    wrap(async (req, res) => {
-      res.json(await service.cancelOrder(String(req.params.id)));
-    }),
-  );
-
   router.get(
     '/:id',
     wrap(async (req, res) => {

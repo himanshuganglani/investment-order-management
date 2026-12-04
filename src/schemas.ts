@@ -61,7 +61,7 @@ export const listOrdersQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   orderType: z.enum(['BUY', 'SELL']).optional(),
   symbol: symbolSchema.optional(),
-  status: z.enum(['SCHEDULED', 'EXECUTING', 'EXECUTED', 'CANCELLED', 'FAILED']).optional(),
+
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
