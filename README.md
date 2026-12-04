@@ -91,9 +91,9 @@ Response `201 Created` (+ `Location` header):
   },
   "status": "SCHEDULED",
   "orders": [
-    { "symbol": "AAPL", "weight": 60, "price": 100, "priceSource": "DEFAULT",
+    { "symbol": "AAPL", "weight": "60", "price": "100", "priceSource": "DEFAULT",
       "allocatedAmount": "60.00", "quantity": "0.600", "estimatedAmount": "60.00" },
-    { "symbol": "TSLA", "weight": 40, "price": 100, "priceSource": "DEFAULT",
+    { "symbol": "TSLA", "weight": "40", "price": "100", "priceSource": "DEFAULT",
       "allocatedAmount": "40.00", "quantity": "0.400", "estimatedAmount": "40.00" }
   ],
   "summary": { "totalAllocated": "100.00", "totalEstimated": "100.00", "unallocated": "0.00" }
