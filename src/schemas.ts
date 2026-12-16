@@ -14,7 +14,23 @@ const positiveDecimal = (maxDp: number, max: number) =>
       z.number(),
       z.string().regex(/^\d+(\.\d+)?$/, "Must be a numeric value"),
     ])
-    .transform((v) => (typeof v === "string" ? Number(v) : v))
+    .transform((v, ctx) => {
+      if (typeof v === "string") {
+        const decimalPlaces = v.includes(".")
+          ? (v.split(".", 2)[1]?.length ?? 0)
+          : 0;
+        const decimal = new Decimal(v);
+        if (decimalPlaces > maxDp) {
+          ctx.addIssue({
+            code: "custom",
+            message: `At most ${maxDp} decimal places allowed`,
+          });
+          return z.NEVER;
+        }
+        return decimal.toNumber();
+      }
+      return v;
+    })
     .pipe(
       z
         .number()

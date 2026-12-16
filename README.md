@@ -16,7 +16,7 @@ npm run build && npm start
 ```
 
 ```bash
-npm test             # 98 unit, property and API tests
+npm test             # unit, property and API tests
 npm run test:coverage  # fails below coverage thresholds
 npm run typecheck
 npm run lint && npm run format:check
@@ -51,8 +51,8 @@ Request body (JSON):
 | `amount` | number or numeric string | USD, > 0, max 2 decimals |
 | `holdings[]` | array | 1–500 items |
 | `holdings[].symbol` | string | ticker, case-insensitive, unique |
-| `holdings[].weight` | number | percent (60 = 60%), > 0; **must sum to exactly 100** |
-| `prices` | object, optional | `{ "AAPL": 187.5 }` market prices; override the fixed price per symbol |
+| `holdings[].weight` | number or numeric string | percent (60 = 60%), > 0, max 4 decimals; **must sum to exactly 100** |
+| `prices` | object, optional | `{ "AAPL": 187.5 }` market prices (max 6 decimals); override the fixed price per symbol. Keys must match a holding symbol. |
 
 ```bash
 curl -s -X POST localhost:3000/api/v1/orders \
@@ -110,6 +110,7 @@ curl -s -X POST localhost:3000/api/v1/orders -H 'Content-Type: application/json'
 }'
 ```
 AAPL uses `187.5` (`priceSource: "PARTNER"`), MSFT falls back to `100` (`"DEFAULT"`).
+Supplying a price for a symbol not in `holdings` (for example, a ticker typo) returns `400 VALIDATION_ERROR` rather than silently ignoring it. An order is also rejected with `400 VALIDATION_ERROR` if the configured share precision produces zero shares for every holding.
 
 ### `GET /orders` – history
 Newest first. Query params: `limit` (1–100, default 20), `offset` (default 0), `orderType` (`BUY`/`SELL`), and `symbol`.
@@ -142,8 +143,9 @@ POST /api/v1/orders 201 3.41ms
 ## How the splitting works
 1. Each holding gets `amount × weight%`, floored to cents; leftover cents go to the holdings with the largest remainders (largest-remainder method) so allocations **sum exactly** to the request.
 2. `quantity = allocatedAmount ÷ price`, **truncated** (never rounded up) to `QUANTITY_DECIMAL_PLACES`, so a BUY never overspends.
-3. `summary.unallocated` reports the small residual caused by truncation.
-4. All math uses `decimal.js` (no floating-point drift).
+3. `summary.unallocated` reports the amount left after quantity truncation; it can be material when share prices are high or configured precision is low.
+4. If every holding's quantity is zero at the configured precision, the request is rejected instead of being stored as `SCHEDULED`.
+5. All math uses `decimal.js` (no floating-point drift).
 
 ## Execution and scheduling
 
@@ -169,7 +171,7 @@ docker build -t order-splitter . && docker run -p 3000:3000 order-splitter
 | `decimal.js` and largest-remainder cents | Floats / naive rounding | Allocations sum exactly to the requested amount (property-tested) |
 | SELL `amount` is dollars | Share count | One symmetric algorithm for BUY and SELL |
 | Return a scheduling recommendation | Execute or queue a real trade | The API answers when to execute without claiming a trade occurred |
-| Money as JSON numbers (2 dp) | Strings or integer cents | Simpler for partners within the documented input range |
+| Accept JSON numbers or numeric strings (2 dp) | Integer cents | Familiar dollar amounts for partners |
 | In-memory idempotency map with 24h expiry | Redis / DB | Fits the no-persistence requirement |
 
 ## Project layout

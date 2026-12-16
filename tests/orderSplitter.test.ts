@@ -100,6 +100,20 @@ describe("splitOrder", () => {
     expect(r.unallocated).toBe("50.00");
   });
 
+  it("never rounds estimated proceeds above the allocated amount", () => {
+    const r = splitOrder(
+      {
+        orderType: "BUY",
+        amount: 0.01,
+        holdings: [{ symbol: "MICRO", weight: 100 }],
+        prices: { MICRO: 0.006 },
+      },
+      { quantityDecimalPlaces: 3, defaultPrice: 100 },
+    );
+    expect(r.lines[0].estimatedAmount).toBe("0.00");
+    expect(r.unallocated).toBe("0.01");
+  });
+
   it("allocates cents with largest-remainder so the parts sum exactly to the total", () => {
     const r = splitOrder(
       {
@@ -152,20 +166,17 @@ describe("splitOrder", () => {
     expect(r.lines.map((l) => l.allocatedAmount)).toEqual(["0.03", "0.27"]);
   });
 
-  it("handles tiny amounts that buy zero shares", () => {
-    const r = splitOrder(
-      {
-        orderType: "BUY",
-        amount: 0.01,
-        holdings: [{ symbol: "A", weight: 100 }],
-      },
-      {
-        ...opts,
-        quantityDecimalPlaces: 3,
-      },
-    );
-    expect(r.lines[0].quantity).toBe("0.000");
-    expect(r.unallocated).toBe("0.01");
+  it("rejects orders that produce zero shares across all holdings", () => {
+    expect(() =>
+      splitOrder(
+        {
+          orderType: "BUY",
+          amount: 0.05,
+          holdings: [{ symbol: "A", weight: 100 }],
+        },
+        opts,
+      ),
+    ).toThrow("Order does not produce any shares");
   });
 
   it("handles a single-stock portfolio", () => {

@@ -98,6 +98,56 @@ describe("POST /api/v1/orders", () => {
     expect(res.body.orders[0].quantity).toBe("3.3333333");
   });
 
+  it("rejects numeric strings with excess trailing decimal places", async () => {
+    const { app } = makeApp();
+    const amount = await request(app)
+      .post("/api/v1/orders")
+      .send({
+        ...body,
+        amount: "100.000",
+      });
+    expect(amount.status).toBe(400);
+
+    const weight = await request(app)
+      .post("/api/v1/orders")
+      .send({
+        ...body,
+        holdings: [{ symbol: "AAPL", weight: "100.00000" }],
+      });
+    expect(weight.status).toBe(400);
+  });
+
+  it("rejects prices for symbols outside the portfolio", async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .post("/api/v1/orders")
+      .send({ ...body, prices: { APPL: 200 } });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Prices supplied for symbols not present in holdings: APPL",
+    });
+  });
+
+  it("rejects orders when all holdings receive zero shares", async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .post("/api/v1/orders")
+      .send({
+        ...body,
+        amount: 0.05,
+        holdings: [{ symbol: "AAPL", weight: 100 }],
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Order does not produce any shares",
+    });
+    expect(
+      (await request(app).get("/api/v1/orders")).body.pagination.total,
+    ).toBe(0);
+  });
+
   it("schedules for the next trading day when the market is closed", async () => {
     const { app } = makeApp({}, "2026-12-05T17:00:00.000Z"); // Saturday
     const res = await request(app).post("/api/v1/orders").send(body);

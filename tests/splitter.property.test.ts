@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, it } from "vitest";
 import { splitOrder } from "../src/domain/orderSplitter";
+import { ValidationError } from "../src/errors";
 
 /** Random portfolio: 1-8 holdings, weights with up to 4 decimals that sum to exactly 100. */
 const weightsArb = fc
@@ -36,10 +37,21 @@ describe("splitOrder properties", () => {
               holdings.map((h) => [h.symbol, priceCents / 100]),
             )
           : undefined;
-        const result = splitOrder(
-          { orderType: "BUY", amount, holdings, prices },
-          { quantityDecimalPlaces: decimals, defaultPrice: 100 },
-        );
+        let result: ReturnType<typeof splitOrder>;
+        try {
+          result = splitOrder(
+            { orderType: "BUY", amount, holdings, prices },
+            { quantityDecimalPlaces: decimals, defaultPrice: 100 },
+          );
+        } catch (error) {
+          if (
+            error instanceof ValidationError &&
+            error.message === "Order does not produce any shares"
+          ) {
+            return true;
+          }
+          throw error;
+        }
 
         const allocated = result.lines.reduce(
           (acc, l) => acc.plus(l.allocatedAmount),

@@ -27,7 +27,7 @@ Design decisions driven by the brief: money uses `decimal.js`, not floats; quant
 - `executeAt` is computed at creation: open → current eligible instant; before open → today's open; after close, weekend, or holiday → the next trading-day open.
 - Every created order remains `SCHEDULED`. The application does not execute trades, generate fills, retry broker calls, run an execution worker, or provide cancellation.
 - Market hours are 09:30–16:00 US Eastern, Mon–Fri. Exchange holidays are configurable (`MARKET_HOLIDAYS`); early closes are not modelled and there is no built-in holiday calendar.
-- Partner prices are trusted as supplied (positive, ≤ 6 dp); symbols are normalised to upper case and must be unique within a portfolio.
+- Partner prices must be positive, have at most 6 decimal places, and refer to a symbol in the portfolio; unknown symbols are rejected. Holding symbols are normalised to upper case and must be unique.
 - History is global to the running process; there's no partner/user identity in the PoC.
 - Currency is USD only.
 
@@ -64,6 +64,6 @@ Design decisions driven by the brief: money uses `decimal.js`, not floats; quant
 
 ## 5. How did you use LLMs?
 
-GitHub Copilot was used in VS Code as a programming assistant. It helped inspect the existing repository, refactor the scoped implementation, draft and update tests and documentation, and identify stale execution claims.
+I used Copilot in VS Code to inspect specific behavior in the order-splitting path and to check it against the API contract. For example, we found that numeric strings such as `"100.000"` lost their original precision during conversion, and added a regression test for that case. I also used it to examine cent rounding in estimated amounts and to cover the case where a small order would otherwise be saved despite producing no shares.
 
-The submitter should confirm that they reviewed the final changes and understood the implementation before submission. The AI assistance did not replace manual code review or validation: final verification should be based on locally executed build, typecheck, lint, test and coverage commands.
+For this review, I asked it to trace how supplied price keys are handled and found that an unknown ticker could be ignored. I changed the splitter to reject prices for symbols outside the portfolio and added an API regression test for the typo case. I reviewed the resulting changes and ran the test suite, typecheck, lint, and formatting checks locally.

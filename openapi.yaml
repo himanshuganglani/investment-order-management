@@ -25,7 +25,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+            schema: { $ref: "#/components/schemas/CreateOrderRequest" }
             example:
               orderType: BUY
               amount: 100
@@ -33,35 +33,52 @@ paths:
                 - { symbol: AAPL, weight: 60 }
                 - { symbol: TSLA, weight: 40 }
       responses:
-        '201':
+        "201":
           description: Order created
           headers:
-            Location: { schema: { type: string }, description: URL of the new order }
+            Location:
+              { schema: { type: string }, description: URL of the new order }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Order' }
-        '200':
+              schema: { $ref: "#/components/schemas/Order" }
+        "200":
           description: Idempotent replay of an earlier request
           headers:
-            Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+            Idempotent-Replayed: { schema: { type: string, enum: ["true"] } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Order' }
-        '400': { $ref: '#/components/responses/Error' }
-        '413': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
+              schema: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: Invalid request, including unknown price symbols or an order that produces no shares
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
     get:
       summary: Historic orders, newest first
       operationId: listOrders
       parameters:
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-        - { name: orderType, in: query, schema: { $ref: '#/components/schemas/OrderType' } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - {
+            name: offset,
+            in: query,
+            schema: { type: integer, minimum: 0, default: 0 },
+          }
+        - {
+            name: orderType,
+            in: query,
+            schema: { $ref: "#/components/schemas/OrderType" },
+          }
         - { name: symbol, in: query, schema: { type: string } }
       responses:
-        '200':
+        "200":
           description: A page of orders
           content:
             application/json:
@@ -70,14 +87,14 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Order' }
+                    items: { $ref: "#/components/schemas/Order" }
                   pagination:
                     type: object
                     properties:
                       total: { type: integer }
                       limit: { type: integer }
                       offset: { type: integer }
-        '400': { $ref: '#/components/responses/Error' }
+        "400": { $ref: "#/components/responses/Error" }
   /orders/{id}:
     get:
       summary: Get one order
@@ -85,19 +102,19 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
-        '200':
+        "200":
           description: The order
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Order' }
-        '404': { $ref: '#/components/responses/Error' }
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/Error" }
 components:
   responses:
     Error:
       description: Error
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
     OrderType: { type: string, enum: [BUY, SELL] }
     OrderStatus: { type: string, enum: [SCHEDULED] }
@@ -109,7 +126,17 @@ components:
           properties:
             code:
               type: string
-              enum: [VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, PAYLOAD_TOO_LARGE, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_STORE_FULL, RATE_LIMITED, INTERNAL_ERROR]
+              enum:
+                [
+                  VALIDATION_ERROR,
+                  INVALID_JSON,
+                  NOT_FOUND,
+                  PAYLOAD_TOO_LARGE,
+                  IDEMPOTENCY_KEY_REUSED,
+                  IDEMPOTENCY_STORE_FULL,
+                  RATE_LIMITED,
+                  INTERNAL_ERROR,
+                ]
             message: { type: string }
             details: {}
     CreateOrderRequest:
@@ -117,10 +144,18 @@ components:
       additionalProperties: false
       required: [orderType, amount, holdings]
       properties:
-        orderType: { $ref: '#/components/schemas/OrderType' }
+        orderType: { $ref: "#/components/schemas/OrderType" }
         amount:
           description: USD, greater than 0, at most 2 decimals. For SELL, the dollar value to liquidate.
-          oneOf: [{ type: number }, { type: string, pattern: '^\d+(\.\d+)?$' }]
+          oneOf:
+            - {
+                type: number,
+                exclusiveMinimum: true,
+                minimum: 0,
+                maximum: 1000000000,
+                multipleOf: 0.01,
+              }
+            - { type: string, pattern: '^\d+(\.\d{1,2})?$' }
         holdings:
           type: array
           minItems: 1
@@ -129,21 +164,40 @@ components:
             type: object
             required: [symbol, weight]
             properties:
-              symbol: { type: string, pattern: '^[A-Za-z][A-Za-z0-9.-]{0,9}$' }
+              symbol: { type: string, pattern: "^[A-Za-z][A-Za-z0-9.-]{0,9}$" }
               weight:
                 description: Percent (60 = 60%), max 4 decimals. Weights must sum to exactly 100.
-                oneOf: [{ type: number }, { type: string }]
+                oneOf:
+                  - {
+                      type: number,
+                      exclusiveMinimum: true,
+                      minimum: 0,
+                      maximum: 100,
+                      multipleOf: 0.0001,
+                    }
+                  - { type: string, pattern: '^\d+(\.\d{1,4})?$' }
         prices:
           type: object
-          description: Optional market prices by symbol. Override the default price.
-          additionalProperties: { type: number, exclusiveMinimum: true, minimum: 0 }
+          description: >
+            Optional prices for symbols in holdings. Values must be positive, no greater than
+            10000000, and have at most 6 decimal places. Unknown symbols are rejected.
+          additionalProperties:
+            oneOf:
+              - {
+                  type: number,
+                  exclusiveMinimum: true,
+                  minimum: 0,
+                  maximum: 10000000,
+                  multipleOf: 0.000001,
+                }
+              - { type: string, pattern: '^\d+(\.\d{1,6})?$' }
     Order:
       type: object
       properties:
         id: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
-        status: { $ref: '#/components/schemas/OrderStatus' }
-        orderType: { $ref: '#/components/schemas/OrderType' }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        orderType: { $ref: "#/components/schemas/OrderType" }
         currency: { type: string, enum: [USD] }
         requestedAmount: { type: string, example: "100.00" }
         quantityDecimalPlaces: { type: integer }

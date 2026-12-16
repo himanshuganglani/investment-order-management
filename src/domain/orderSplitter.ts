@@ -37,6 +37,16 @@ export function splitOrder(
     );
   }
 
+  const holdingSymbols = new Set(holdings.map((holding) => holding.symbol));
+  const unknownPriceSymbols = Object.keys(prices ?? {}).filter(
+    (symbol) => !holdingSymbols.has(symbol),
+  );
+  if (unknownPriceSymbols.length > 0) {
+    throw new ValidationError(
+      `Prices supplied for symbols not present in holdings: ${unknownPriceSymbols.join(", ")}`,
+    );
+  }
+
   // 1. Raw allocation, floored to cents, tracking remainders.
   const raw = holdings.map((h, index) => {
     const exact = total.times(new D(h.weight)).div(100);
@@ -68,9 +78,7 @@ export function splitOrder(
     const quantity = allocatedAmount
       .div(price)
       .toDecimalPlaces(options.quantityDecimalPlaces, D.ROUND_DOWN);
-    const estimated = quantity
-      .times(price)
-      .toDecimalPlaces(CENT, D.ROUND_HALF_UP);
+    const estimated = quantity.times(price).toDecimalPlaces(CENT, D.ROUND_DOWN);
     return {
       symbol: h.symbol,
       weight: new D(h.weight).toString(),
@@ -81,6 +89,10 @@ export function splitOrder(
       estimatedAmount: estimated.toFixed(2),
     };
   });
+
+  if (!lines.some((line) => new D(line.quantity).gt(0))) {
+    throw new ValidationError("Order does not produce any shares");
+  }
 
   const totalAllocated = lines.reduce(
     (acc, l) => acc.plus(l.allocatedAmount),
